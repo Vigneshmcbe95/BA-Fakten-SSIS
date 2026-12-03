@@ -26,12 +26,13 @@ Partial Public Class ScriptMain
     Private Const MAX_VERSUCHE As Integer = 3
     Private Const WARTE_SEK As Integer = 30
 
-    ' Referenzdatum = aktueller Systemmonat (1. des laufenden Monats).
-    ' Tag fix auf 1 gesetzt, damit AddMonths/AddYears keine Monatsend-
+    ' Referenzdatum = 1. des Monats aus BA::RefDatum (JJJJMMTT), sonst
+    ' aktueller Systemmonat. Tag fix auf 1 gesetzt, damit
+    ' AddMonths/AddYears keine Monatsend-
     ' Verschiebungen erzeugt (z.B. 31.03 -> 28.02). Relative Filter
     ' (:LAST_*, :MONID(-n), :YEAR(-n)) werden so vom echten Laufdatum
     ' aus berechnet, nicht von einem fest verdrahteten Datum.
-    Private ReadOnly _refDatum As DateTime = New Date(Date.Today.Year, Date.Today.Month, 1)
+    Private _refDatum As DateTime = New Date(Date.Today.Year, Date.Today.Month, 1)
     Private _stlTabelle As String = String.Empty
     Private _parameterDB As String = String.Empty
     Private _parametertab As String = String.Empty
@@ -42,9 +43,9 @@ Partial Public Class ScriptMain
     Public Sub Main()
 
         Log("SC04_Whereclause - Start")
-        Log("Referenzdatum: " & _refDatum.ToString("dd.MM.yyyy HH:mm:ss"))
 
         Try
+            RefDatumErmitteln()
             _stlTabelle = Dts.Variables("BA::SteuerlistenTabelle").Value.ToString().Trim()
             _parameterDB = Dts.Variables("BA::ParameterDB").Value.ToString().Trim()
             _parametertab = Dts.Variables("BA::Parametertabelle").Value.ToString().Trim()
@@ -369,6 +370,33 @@ IF NOT EXISTS(SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID('dbo." & _stlT
                 cmd.ExecuteNonQuery()
             End Using
         End Using
+    End Sub
+
+    ' -----------------------------------------------------------------------
+    ' RefDatumErmitteln - Setzt _refDatum aus BA::RefDatum (JJJJMMTT),
+    ' leer = Systemmonat, ungueltig = Fehler.
+    ' -----------------------------------------------------------------------
+    Private Sub RefDatumErmitteln()
+        Dim roh As String = String.Empty
+        If Dts.Variables.Contains("BA::RefDatum") Then
+            roh = Dts.Variables("BA::RefDatum").Value.ToString().Trim()
+        Else
+            Log("BA::RefDatum nicht verfuegbar")
+        End If
+
+        If roh = String.Empty Then
+            Log("Referenzdatum: " & _refDatum.ToString("dd.MM.yyyy") & " (Systemdatum)")
+            Return
+        End If
+
+        Dim d As DateTime
+        If Not DateTime.TryParseExact(roh, "yyyyMMdd", Globalization.CultureInfo.InvariantCulture,
+                                      Globalization.DateTimeStyles.None, d) Then
+            Throw New Exception("Referenzdatum '" & roh & "' ungueltig, erwartet JJJJMMTT")
+        End If
+
+        _refDatum = New Date(d.Year, d.Month, 1)
+        Log("Referenzdatum: " & _refDatum.ToString("dd.MM.yyyy") & " (aus Parameter " & roh & ")")
     End Sub
 
     ' -----------------------------------------------------------------------

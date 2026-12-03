@@ -39,10 +39,13 @@ setlocal enabledelayedexpansion
 ::   %8 = Datenbankname (z.B. msi_dm_lst_sgbii)
 ::        -> BA::Datenbank, BA::Datamart, BA::ProtokollDB, BA::ParameterDB verwenden diesen Wert
 ::        -> BA::Parametertabelle = tm_%8_param
+::   %9 = Referenzdatum JJJJMMTT (optional, z.B. 20261104)
+::        -> BA::RefDatum = %9, MONID(0) = Monat dieses Datums
+::        -> leer = Systemdatum
 ::
 :: VERWENDUNG:
 ::   Per UC4-Job:
-::     Run_Laden_FAKTEN.cmd <User> <Instanz> <STL-Dateipfad> <Umgebung> <Oracle-Host:Port-Primaer> <Oracle-Host:Port-Sekundaer> <Verfahren> <Datenbankname>
+::     Run_Laden_FAKTEN.cmd <User> <Instanz> <STL-Dateipfad> <Umgebung> <Oracle-Host:Port-Primaer> <Oracle-Host:Port-Sekundaer> <Verfahren> <Datenbankname> [<Referenzdatum JJJJMMTT>]
 ::
 ::   Manuell (Test/Notfall):
 ::     set POLYBASEAUTH=meinKennwort
@@ -97,6 +100,7 @@ set ATOMIC_ORACLE_HOSTPORT=%~5
 set ATOMIC_ORACLE_HOSTPORT_SECONDARY=%~6
 set ATOMIC_VERFAHREN=%~7
 set ATOMIC_DATENBANKNAME=%~8
+set ATOMIC_REFDATUM=%~9
 
 :: Dateiname extrahieren (z.B. steuerliste_fakten.csv)
 for %%F in ("!ATOMIC_STL_FULLPATH!") do set ATOMIC_STL_DATEINAME=%%~nxF
@@ -145,6 +149,10 @@ set PARAM_PROTOKOLL_TABELLE=tm_!ATOMIC_DATENBANKNAME!_prot
 :: --- Zusaetzliche FAKTEN-Parameter ---
 set PARAM_PARAMETER_DB=!ATOMIC_DATENBANKNAME!
 set PARAM_PARAMETERTABELLE=tm_!ATOMIC_DATENBANKNAME!_param
+
+:: --- Referenzdatum (optional) ---
+set SET_REFDATUM=
+if not "!ATOMIC_REFDATUM!"=="" set SET_REFDATUM=/SET \Package.Variables[BA::RefDatum].Value;"!ATOMIC_REFDATUM!"
 
 :: --- Dateipfade ---
 set PARAM_STL_ORDNER=!ATOMIC_STL_ORDNER!
@@ -405,6 +413,12 @@ if "!ATOMIC_DATENBANKNAME!"=="" (
     echo [%DATE% %TIME%] [OK]       PARAM_PARAMETERTABELLE   = !PARAM_PARAMETERTABELLE! ^(abgeleitet aus Datenbankname^) >> "!LOGFILE!"
 )
 
+if "!ATOMIC_REFDATUM!"=="" (
+    echo [%DATE% %TIME%] [INFO]     ATOMIC_REFDATUM ^(%%9^) nicht angegeben - Systemdatum >> "!LOGFILE!"
+) else (
+    echo [%DATE% %TIME%] [OK]       ATOMIC_REFDATUM          = !ATOMIC_REFDATUM! >> "!LOGFILE!"
+)
+
 if "!DTEXEC_PATH!"=="" (
     echo [%DATE% %TIME%] [FEHLEND]  DTEXEC_PATH ist leer >> "!LOGFILE!"
     set VALIDATION_FAILED=1
@@ -534,7 +548,7 @@ echo ----------------------------------------------- >> "!LOGFILE!"
   /SET \Package.Variables[BA::partition_schema].Value;"!PARAM_PARTITION_SCHEMA!" ^
   /SET \Package.Variables[BA::SteuerlistenTabelle].Value;"!PARAM_STEUERLISTEN_TABELLE!" ^
   /SET \Package.Variables[BA::ParameterDB].Value;"!PARAM_PARAMETER_DB!" ^
-  /SET \Package.Variables[BA::Parametertabelle].Value;"!PARAM_PARAMETERTABELLE!" ^
+  /SET \Package.Variables[BA::Parametertabelle].Value;"!PARAM_PARAMETERTABELLE!" !SET_REFDATUM! ^
   >> "!LOGFILE!" 2>&1
 
 set SSIS_EXIT=!ERRORLEVEL!
