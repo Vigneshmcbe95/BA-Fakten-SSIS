@@ -112,6 +112,20 @@ Partial Public Class ScriptMain
                                 Throw New Exception("Partitionsnummer nicht gefunden fuer " & pvStr & " (Boundary fehlt - SCR11 SPLIT pruefen)")
                             End If
                             pnrVal = Convert.ToInt32(pnr)
+                            If Convert.ToInt32(SqlSkalar(connStr,
+                                "SELECT COUNT(*) FROM sys.partition_functions spf " &
+                                "JOIN sys.partition_range_values sprv ON sprv.function_id=spf.function_id " &
+                                "WHERE spf.name='" & pf & "' AND CAST(sprv.value AS bigint) = " & pvStr,
+                                "Grenze pruefen")) = 0 Then
+                                Throw New Exception("Partitionsgrenze " & pvStr & " fehlt in " & pf & " (Partition " & pnrVal.ToString() & ") - kein Tausch, SCR11 SPLIT pruefen")
+                            End If
+                            If Convert.ToInt32(SqlSkalar(connStr,
+                                "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.[" & v.Faktentabelle & "] " &
+                                "WHERE $partition.[" & pf & "]([" & v.PartitionColumn & "]) = " & pnrVal.ToString() &
+                                " AND [" & v.PartitionColumn & "] <> " & pvStr & ") THEN 1 ELSE 0 END",
+                                "Partitionsinhalt pruefen")) = 1 Then
+                                Throw New Exception("Partition " & pnrVal.ToString() & " enthaelt andere Werte als " & pvStr & " - kein Tausch, Partitionsgrenzen pruefen")
+                            End If
                             Log("  Partitionsnummer: " & pnrVal.ToString())
                             ' Sicherheitsnetz: nichtclusterte (Rowstore) Indizes der Faktentabelle
                             ' (z.B. manuell angelegte wie nci_tf_bst_gb) koennen auf _out_/_in_
