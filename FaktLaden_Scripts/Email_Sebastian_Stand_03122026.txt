@@ -1,0 +1,33 @@
+﻿Betreff: Stand Fakten/DIM – Referenzdatum, DIM-Syntaxfehler, SCR19 Datenverlust
+
+Hallo Sebastian,
+
+hier der Stand, alles ist im Repo:
+
+1. Referenzdatum (Fakten)
+• Neuer optionaler Parameter %9 im Run_Laden_FAKTEN.cmd (JJJJMMTT).
+• SCR04 berechnet MONID/YEAR/LAST_* aus diesem Datum, ohne Parameter wie bisher aus dem Systemdatum.
+• Bitte in UC4 das Datum als 9. Argument mitgeben, z. B. 20261104 → MONID(0) = 202611.
+• Damit passt auch der STEA-Test von Feriz (vorher 202612/202610 statt 202611/202609).
+
+2. DIM-Syntaxfehler „Incorrect syntax near ')'“
+• Ursache: 9 alte FEHLER-Einträge aus früheren Läufen, für die keine Metadaten aus Oracle kommen. Dadurch entstand ein leeres CREATE EXTERNAL TABLE.
+• SCR_01: Einträge, die nicht in der aktuellen STL stehen, bekommen jetzt den Status NICHT_IN_STL und laufen nicht mehr mit.
+• SCR_03/04: Bei fehlenden Metadaten kommt jetzt eine klare Fehlermeldung.
+• Kannst du bitte prüfen, ob diese 9 Objekte in Oracle noch existieren?
+  td_bst_wirtgrp08_hr, td_bst_wirtgrp25_hr, td_dwh_wkl_hr_kat, td_dwh_wkl25_hr_kat, tr_dwh_bst_c25_d25, tr_dwh_bst_x08_y08, vd_dwh_bst_beschart_hr_zsf, vd_dwh_bst_beschart_hr_zsf_1, vd_dwh_drittstaaten
+
+3. SCR19 – Faktentabelle geleert (msi_dm_bst_v3)
+• Ursache: Nach dem Abbruch fehlten die Partitionsgrenzen. Alle Daten lagen in Partition 2, SCR19 hat diese komplett getauscht.
+• Fix: SCR19 tauscht nur noch, wenn die Grenze genau für diesen Wert existiert und die Partition nur diesen Wert enthält. Sonst FEHLER, es wird nichts gelöscht.
+• In der Simulation getestet: dein Fall bleibt ohne Datenverlust, normale Läufe laufen wie bisher.
+• Vor dem nächsten Lauf bitte Test_SCR19_Partitionsgrenzen.sql in msi_dm_bst_v3 ausführen (nur lesend).
+
+Geänderte Skripte:
+• Fakten: SCR04_Whereclause, SCR19_Partitionstausch, Run_Laden_FAKTEN.cmd
+• DIM: SCR_01, SCR_03, SCR_04, Run_Laden_DIM.cmd
+
+Offen ist noch Punkt 2 (leere Partitionen STL).
+
+Viele Grüße
+Nils

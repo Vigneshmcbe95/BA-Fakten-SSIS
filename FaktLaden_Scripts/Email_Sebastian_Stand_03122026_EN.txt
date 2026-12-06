@@ -1,0 +1,33 @@
+﻿Subject: Status Fakten/DIM – reference date, DIM syntax error, SCR19 data loss
+
+Hi Sebastian,
+
+here is the current status, everything is in the repo:
+
+1. Reference date (Fakten)
+• New optional parameter %9 in Run_Laden_FAKTEN.cmd (YYYYMMDD).
+• SCR04 calculates MONID/YEAR/LAST_* from this date; without the parameter it uses the system date as before.
+• Please pass the date as the 9th argument in UC4, e.g. 20261104 → MONID(0) = 202611.
+• This also fixes Feriz's STEA test (202612/202610 instead of 202611/202609).
+
+2. DIM syntax error "Incorrect syntax near ')'"
+• Cause: 9 old FEHLER entries from earlier runs with no metadata from Oracle. This produced an empty CREATE EXTERNAL TABLE.
+• SCR_01: entries not in the current STL now get the status NICHT_IN_STL and are no longer processed.
+• SCR_03/04: missing metadata now raises a clear error message.
+• Could you please check whether these 9 objects still exist in Oracle?
+  td_bst_wirtgrp08_hr, td_bst_wirtgrp25_hr, td_dwh_wkl_hr_kat, td_dwh_wkl25_hr_kat, tr_dwh_bst_c25_d25, tr_dwh_bst_x08_y08, vd_dwh_bst_beschart_hr_zsf, vd_dwh_bst_beschart_hr_zsf_1, vd_dwh_drittstaaten
+
+3. SCR19 – fact table emptied (msi_dm_bst_v3)
+• Cause: after the aborted run the partition boundaries were missing. All data was in partition 2, and SCR19 switched out the whole partition.
+• Fix: SCR19 only switches if the boundary exists for exactly this value and the partition contains only this value. Otherwise FEHLER and nothing is deleted.
+• Tested in a simulation: your case causes no data loss, normal runs work as before.
+• Before the next run, please execute Test_SCR19_Partitionsgrenzen.sql in msi_dm_bst_v3 (read-only).
+
+Changed scripts:
+• Fakten: SCR04_Whereclause, SCR19_Partitionstausch, Run_Laden_FAKTEN.cmd
+• DIM: SCR_01, SCR_03, SCR_04, Run_Laden_DIM.cmd
+
+Still open: item 2 (empty partitions STL).
+
+Best regards
+Nils
