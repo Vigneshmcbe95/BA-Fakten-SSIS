@@ -1,0 +1,31 @@
+﻿Betreff: Faktenladen PolyBase – neuer Parameter Referenzdatum im UC4-Aufruf
+
+Hallo zusammen,
+
+für Run_Laden_FAKTEN.cmd gibt es einen neuen, optionalen 9. Parameter: das Referenzdatum im Format JJJJMMTT (wie früher --ref-date bei dm_export_neu.sh).
+
+Damit werden MONID/YEAR/LAST_* nicht mehr aus der Systemzeit, sondern aus diesem Datum berechnet. So können Verfahren, die im Folgemonat laufen, den richtigen Monat verarbeiten.
+
+Bitte im UC4-Aufruf ergänzen:
+
+Bisher:
+Run_Laden_FAKTEN.cmd <User> <Instanz> <STL-Pfad> <Umgebung> <Oracle-Primär> <Oracle-Sekundär> <Verfahren> <Datenbank>
+
+Neu:
+Run_Laden_FAKTEN.cmd <User> <Instanz> <STL-Pfad> <Umgebung> <Oracle-Primär> <Oracle-Sekundär> <Verfahren> <Datenbank> <Referenzdatum>
+
+Beispiel:
+Run_Laden_FAKTEN.cmd myuser Mig2022 C:\Fakten\STL\Valide\f.istat.svs31m_stat_ast_bb_stea.20261104.csv ESTAT cman-idst.idst.ibaintern.de:55436 "" FAKTEN msi_dm_lst_sgbii 20261104
+
+Wichtig:
+• Die Parameter sind positionsabhängig, alle 8 bisherigen müssen bleiben. Ohne Sekundär-Host bitte "" an 6. Stelle übergeben.
+• Das Datum bitte aus derselben UC4-Variable wie früher --ref-date übernehmen.
+• Format: 8 Ziffern JJJJMMTT. Ein ungültiges Datum bricht den Lauf mit Fehlermeldung ab.
+• Ohne 9. Parameter läuft alles wie bisher mit der Systemzeit.
+
+Im Protokoll erscheint dann z. B. „Referenzdatum: 01.11.2026 (aus Parameter 20261104)“.
+
+Bei Fragen meldet euch gern.
+
+Viele Grüße
+Nils
