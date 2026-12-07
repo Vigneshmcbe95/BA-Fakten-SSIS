@@ -1,0 +1,7 @@
+﻿Hallo Sebastian,
+
+das Referenzdatum (JJJJMMTT) ist für Fakten und DIM als optionaler 9. Parameter in Run_Laden_FAKTEN.cmd bzw. Run_Laden_DIM.cmd umgesetzt und überschreibt die Systemzeit.
+Sobald das Deployment und die Anpassung im UC4-Aufruf erledigt sind, kannst du es testen.
+
+Viele Grüße
+Nils
