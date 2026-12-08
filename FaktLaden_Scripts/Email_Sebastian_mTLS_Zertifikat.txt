@@ -1,0 +1,15 @@
+﻿Betreff: AW: mTLS - Zertifikat für BI_DM_EXPORT - ISTAT
+
+Hallo Sebastian,
+
+danke, für die Tests brauche ich Folgendes:
+
+• Wo: auf dem SQL Server mit PolyBase, zuerst auf dem Testserver, in einem festen Ordner (z. B. E:\Wallet\BI_DM_EXPORT), lesbar nur für das SQL-Server-Dienstkonto.
+• Form: Oracle Wallet mit Auto-Login (cwallet.sso + ewallet.p12) und dasselbe Zertifikat zusätzlich als PKCS#12/PFX inkl. CA-Kette (für den Windows-Zertifikatsspeicher).
+• Übertragung: bitte direkt vom Certnanny-Server in den Zielordner, nicht per Mail. Bei der jährlichen Erneuerung sollte Certnanny automatisch in denselben Pfad liefern, mit gleichem Subject.
+• Zusätzlich: Subject (DN) des Zertifikats für den Oracle-Testuser (IDENTIFIED EXTERNALLY) sowie TCPS-Host und -Port der Oracle-Testdatenbank.
+
+Danach teste ich zuerst mit SQL*Plus über TCPS und anschließend PolyBase.
+
+Viele Grüße
+Nils
