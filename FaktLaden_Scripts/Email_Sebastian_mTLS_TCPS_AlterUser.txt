@@ -1,0 +1,12 @@
+Betreff: AW: Polybase ECO - langsam / wie performanter machen?
+
+Hallo Sebastian,
+
+mTLS: Das Wallet liegt auf q0003713 unter E:\Wallet\BI_DM_EXPORT. Für den Test fehlen mir noch:
+• TCPS-Host und -Port der ISTAT
+• Bestätigung, wann der ALTER USER BI_DM_EXPORT IDENTIFIED EXTERNALLY gemacht wird. Danach geht die Anmeldung mit Passwort nicht mehr, also bitte vorher kurz Bescheid geben, dann teste ich direkt.
+
+Controlling-Transfer: Ich schaue mir die Logdateien auf der ECO Abnahme28 an und melde mich dann bei dir.
+
+Viele Grüße
+Nils
