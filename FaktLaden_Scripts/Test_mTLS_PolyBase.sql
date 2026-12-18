@@ -10,6 +10,14 @@
    Ablauf: Schritt 0 -> Variante D -> Variante A -> (B -> C nur wenn nötig) -> Schritt 5.
    Jede Variante ist ein eigener Block: Ext-Tabelle und Data Source werden
    vorher gelöscht und neu angelegt. Ergebnis bzw. Fehlermeldung je Block notieren.
+
+   Testprotokoll q0003713, DB msi_dm_bst_v3:
+   18.12.2026 Schritt 0: SQL Server 2022 CU26, PolyBase=1, Master Key vorhanden (by server=1).
+   18.12.2026 11:40:21 Variante D: SSL Handshake Failure (error:14094410 sslv3 alert handshake
+              failure), ORA-12203 -> Netz/Port/DNS ok, Server verlangt Client-Zertifikat.
+   18.12.2026 11:43:53 Variante A (LoginTimeout=30): Connection Dead / Network Operation Timed Out
+              (HYT00) -> kein Abbruch durch Server, hängt. Nächster Versuch: LoginTimeout=120,
+              dann zweiter Host l9801022db, dann Variante B. Listener-Log bei Andreas angefragt.
    ===================================================================== */
 
 -- =====================================================================
@@ -89,7 +97,7 @@ GO
 CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
 WITH (
     LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
-    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=30',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=120',
     PUSHDOWN = ON,
     CREDENTIAL = cred_mtls_test
 );
