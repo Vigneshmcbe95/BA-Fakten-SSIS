@@ -1,0 +1,17 @@
+Betreff: AW: Polybase ECO - langsam / wie performanter machen?
+
+Hallo Andreas,
+
+danke für die TCPS-Daten. Erste Tests von q0003713 (PolyBase, SQL Server 2022 CU26) gegen l9800022db.dst.baintern.de:57577, Service ISTAT, User BI_DM_EXPORT:
+
+• 18.12. 11:40:21 – ohne Client-Zertifikat: „SSL Handshake Failure … alert handshake failure" (erwartet, Server verlangt Zertifikat)
+• 18.12. 11:43:53 und 11:48:45 – mit Client-Zertifikat aus E:\Wallet\BI_DM_EXPORT\cwallet.sso: kein Abbruch, aber nach 30 s bzw. 120 s „Network Operation Timed Out / Connection Dead"
+
+Kannst du bitte im Listener-Log bzw. sqlnet-Trace der ISTAT nachsehen, was mit diesen Verbindungen passiert ist? Insbesondere:
+• Kommt das Zertifikat an und wird es akzeptiert?
+• Wird die Verbindung auf einen anderen Host/Port umgeleitet (Redirect)? Falls ja, welcher Port – der müsste von q0003713 aus ebenfalls freigeschaltet sein.
+• Wird der Zertifikats-Subject dem User BI_DM_EXPORT zugeordnet?
+• Variante mit ewallet.p12: Wie lautet das Wallet-Passwort für ewallet.p12 (bitte telefonisch oder auf sicherem Weg, nicht per Mail)? Der PolyBase-Treiber (DataDirect) liest vermutlich nur PKCS#12 und nicht das Oracle-Format cwallet.sso.
+
+Viele Grüße
+Nils

@@ -18,6 +18,10 @@
    18.12.2026 11:43:53 Variante A (LoginTimeout=30): Connection Dead / Network Operation Timed Out
               (HYT00) -> kein Abbruch durch Server, hängt. Nächster Versuch: LoginTimeout=120,
               dann zweiter Host l9801022db, dann Variante B. Listener-Log bei Andreas angefragt.
+   18.12.2026 11:48:45 Variante A (LoginTimeout=120): gleicher Fehler (Connection Dead / Timed Out)
+              -> kein Zeitproblem, Verbindung hängt. Nächster Versuch: Variante A2 (l9801022db).
+              Verdacht: DataDirect-Treiber liest cwallet.sso (Oracle-Format) nicht, nur PKCS#12
+              -> Variante B mit ewallet.p12, Wallet-Passwort bei Andreas anfragen.
    ===================================================================== */
 
 -- =====================================================================
@@ -98,6 +102,25 @@ CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
 WITH (
     LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
     CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=120',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+
+-- 2b) Variante A2: wie A, aber zweiter Knoten l9801022db
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9801022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9801022db.dst.baintern.de;LoginTimeout=60',
     PUSHDOWN = ON,
     CREDENTIAL = cred_mtls_test
 );
