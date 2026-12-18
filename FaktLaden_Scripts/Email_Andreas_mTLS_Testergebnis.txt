@@ -1,21 +1,19 @@
-[ENTWURF - erst nach Netzwerk-Diagnose (Abschnitt 7 im Testskript) ergänzen und senden]
-
 Betreff: AW: Polybase ECO - langsam / wie performanter machen?
+
+An: Andreas Mähling
+Cc: Sebastian Schroeder
 
 Hallo Andreas,
 
-danke für die TCPS-Daten. Tests von q0003713\abnahme21 (PolyBase, SQL Server 2022 CU26), Service ISTAT, User BI_DM_EXPORT, Wallet E:\Wallet\BI_DM_EXPORT\cwallet.sso:
+danke für die TCPS-Daten. Der PolyBase-Test von q0003713 gegen l9800022db:57577 (ISTAT, BI_DM_EXPORT, cwallet.sso) zeigt: Der TLS-Handshake mit Zertifikat klappt und die Verbindung steht, danach antwortet der Server aber nicht mehr, und wir laufen nach 120 s in einen Timeout. Ein Redirect auf einen anderen Port findet nicht statt.
 
-• 18.12. 11:40:21 – l9800022db:57577 ohne Client-Zertifikat: „SSL Handshake Failure … alert handshake failure" (erwartet, Server verlangt Zertifikat)
-• 18.12. 11:43:53 und 11:48:45 – l9800022db:57577 mit Client-Zertifikat: kein Abbruch, aber nach 30 s bzw. 120 s „Network Operation Timed Out / Connection Dead"
-• 18.12. 11:54:37 – l9801022db:57577 mit Client-Zertifikat: „TNS-12514 listener could not resolve SERVICE_NAME" – der TLS-Handshake mit Zertifikat klappt also, ISTAT läuft dort nur nicht (Failover-Knoten)
+Testzeiten heute: 11:43:53, 11:48:45 und 12:46–12:48.
 
-Das Zertifikat wird demnach gelesen und vom Server angenommen. Auf l9800022db hängt die Verbindung aber nach dem Handshake.
-[Ergebnis Netzwerk-Diagnose hier ergänzen]
+Kannst du bitte auf l9800022db prüfen:
+• Kommt die Anmeldung von BI_DM_EXPORT an, und wird der Zertifikats-Subject dem User zugeordnet?
+• Wird für die Sitzung ein Serverprozess gestartet, oder hängt bzw. bricht er ab?
+• Gibt es zu diesen Zeiten Fehler im Listener-Log, sqlnet-Trace oder Alert-Log?
+• Ist serverseitig noch etwas für die Zertifikatsanmeldung nötig (z. B. SQLNET.AUTHENTICATION_SERVICES = TCPS, CA-Kette im Server-Wallet)?
 
-Kannst du bitte im Listener-Log bzw. sqlnet-Trace auf l9800022db nachsehen, was mit den Verbindungen um 11:43:53 und 11:48:45 passiert ist? Insbesondere:
-• Wird die Verbindung nach dem Handshake auf einen anderen Host/Port umgeleitet (Redirect)? Falls ja, welcher – der müsste von q0003713 aus ebenfalls freigeschaltet sein.
-• Kommt die Anmeldung von BI_DM_EXPORT per Zertifikat an (Audit/Listener) und wird der Subject zugeordnet?
-
-Viele Grüße
+Danke und viele Grüße
 Nils
