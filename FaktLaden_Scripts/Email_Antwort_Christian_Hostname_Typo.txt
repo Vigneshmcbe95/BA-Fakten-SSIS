@@ -1,0 +1,16 @@
+Betreff: RE: Polybase - Nach Installation auf ECO Abnahme28 - Immer noch Verbindungsfehler
+
+Hallo Christian,
+
+im Log steht als LOCATION:
+oracle://19800022db.dst.baintern.de:57575
+
+Der korrekte Hostname beginnt mit einem kleinen "L", nicht mit der
+Ziffer "1":
+l9800022db.dst.baintern.de
+
+Das ist vermutlich der Grund für den Timeout - keine Firewall-
+Freischaltung nötig, sondern falscher Hostname in der
+CREATE EXTERNAL DATA SOURCE-Anweisung.
+
+Viele Grüße

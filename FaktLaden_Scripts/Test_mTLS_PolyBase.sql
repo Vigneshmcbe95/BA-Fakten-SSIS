@@ -1,0 +1,217 @@
+/* =====================================================================
+   Test mTLS PolyBase -> Oracle (Zertifikat statt Passwort)
+   Nur auf dem Testserver (q0003713), in einer Test-Datenbank ausführen.
+   ISTAT TCPS laut Andreas (14.12.2026): Host l9800022db / l9801022db.dst.baintern.de, Port 57577,
+   Service ISTAT. Hostname beginnt mit kleinem "L", nicht mit "1".
+   BI_DM_EXPORT ist seit 14.12. IDENTIFIED EXTERNALLY (Passwort-Login geht nicht mehr).
+   Wallet: E:\Wallet\BI_DM_EXPORT (cwallet.sso = Auto-Login, ewallet.p12 = mit Passwort)
+   Keine Passwörter oder DN hier speichern.
+
+   Ablauf: Schritt 0 -> Variante D -> Variante A -> (B -> C nur wenn nötig) -> Schritt 5.
+   Jede Variante ist ein eigener Block: Ext-Tabelle und Data Source werden
+   vorher gelöscht und neu angelegt. Ergebnis bzw. Fehlermeldung je Block notieren.
+   ===================================================================== */
+
+-- =====================================================================
+-- 0) Version prüfen (PolyBase-Oracle-Treiber hängt am CU)
+-- =====================================================================
+SELECT @@VERSION AS SqlVersion, SERVERPROPERTY('ProductUpdateLevel') AS CU;
+SELECT SERVERPROPERTY('IsPolyBaseInstalled') AS PolyBase;
+-- Master Key muss vorhanden sein (sonst kein CREATE DATABASE SCOPED CREDENTIAL)
+SELECT name, is_master_key_encrypted_by_server FROM sys.databases WHERE name = DB_NAME();
+SELECT COUNT(*) AS MasterKeyVorhanden FROM sys.symmetric_keys WHERE name = '##MS_DatabaseMasterKey##';
+GO
+
+-- Dummy-Credential für alle Varianten (PolyBase für Oracle verlangt eine Credential)
+IF NOT EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = 'cred_mtls_test')
+    CREATE DATABASE SCOPED CREDENTIAL cred_mtls_test
+        WITH IDENTITY = 'BI_DM_EXPORT', SECRET = 'dummy';
+GO
+
+
+-- =====================================================================
+-- 1) Variante D: nur TCPS, ohne Client-Zertifikat
+--    Prüft Netzwerk, Port 57577 und Serverzertifikat.
+--    ERWARTET: ORA-01017 (falsches Passwort) = TCPS-Verbindung steht, nur die
+--    Anmeldung scheitert -> das ist hier ein GUTES Ergebnis.
+--    Timeout = Firewall/Hostname, SSL-/Zertifikatsfehler = Truststore.
+-- =====================================================================
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+
+-- 1b) Nur falls D mit Zertifikats-/SSL-Fehler scheitert: Serverzertifikat
+--     NICHT prüfen (nur zur Eingrenzung, nie produktiv!)
+/*
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;ValidateServerCertificate=0;LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+*/
+
+
+-- =====================================================================
+-- 2) Variante A (HAUPTTEST): Client-Zertifikat aus Auto-Login-Wallet,
+--    ohne Benutzer/Passwort (AuthenticationMethod=11)
+--    ERWARTET: eine Zeile mit DUMMY = 'X'.
+-- =====================================================================
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+
+
+-- =====================================================================
+-- 3) Variante B: wie A, aber Wallet im PKCS#12-Format (ewallet.p12)
+--    mit KeystorePassword. Nur falls A den .sso-Wallet nicht lesen kann.
+--    <WALLET_PASSWORT> NUR zur Laufzeit eintragen, danach wieder entfernen,
+--    nicht speichern / nicht committen!
+-- =====================================================================
+/*
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\ewallet.p12;KeystorePassword=<WALLET_PASSWORT>;Truststore=E:\Wallet\BI_DM_EXPORT\ewallet.p12;TruststorePassword=<WALLET_PASSWORT>;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+*/
+
+
+-- =====================================================================
+-- 4) Variante C (nur Diagnose): AuthenticationMethod=12 = Zertifikat UND
+--    Benutzer/Passwort aus der Credential (hier Dummy).
+--    ERWARTET: ORA-01017 o. ä. = Zertifikat wurde beim Handshake akzeptiert,
+--    nur die Passwort-Anmeldung scheitert. Hilft bei der Eingrenzung,
+--    wenn A mit einem unklaren Fehler abbricht.
+-- =====================================================================
+/*
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=12;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;HostNameInCertificate=l9800022db.dst.baintern.de;LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+*/
+
+
+-- =====================================================================
+-- 5) Nach erfolgreicher Variante A (oder B): echte Daten + Pushdown + Failover
+--    Data Source aus der erfolgreichen Variante bleibt bestehen.
+-- =====================================================================
+-- 5a) Echte Ext-Tabelle auf die Metadaten-View (wie SCR07/SCR09 der Pakete)
+--     Spaltenliste bei Bedarf an die View anpassen.
+/*
+IF OBJECT_ID('dbo.ext_mtls_ddl') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_ddl;
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_ddl (
+    THMNAME VARCHAR(128) COLLATE Latin1_General_100_BIN2_UTF8,
+    TABNAME VARCHAR(128) COLLATE Latin1_General_100_BIN2_UTF8
+)
+WITH (LOCATION = '[ISTAT].[STATRT].[VM_DDL_SQL_SERVER]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+-- Mit WHERE -> muss per Pushdown schnell zurückkommen
+SELECT TOP 10 * FROM dbo.ext_mtls_ddl WHERE THMNAME = 'THM_DWH_BIODATA';
+SELECT COUNT(*) AS Anzahl FROM dbo.ext_mtls_ddl;
+GO
+*/
+
+-- 5b) Failover: wie Variante A, zusätzlich zweiter Knoten über AlternateServers
+/*
+IF OBJECT_ID('dbo.ext_mtls_ddl') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_ddl;
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+GO
+CREATE EXTERNAL DATA SOURCE [Oracle-MTLS-TEST]
+WITH (
+    LOCATION = 'oracle://l9800022db.dst.baintern.de:57577',
+    CONNECTION_OPTIONS = 'ServiceName=ISTAT;EncryptionMethod=1;AuthenticationMethod=11;Keystore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;Truststore=E:\Wallet\BI_DM_EXPORT\cwallet.sso;ValidateServerCertificate=1;AlternateServers=(HostName=l9801022db.dst.baintern.de:PortNumber=57577:ServiceName=ISTAT);LoginTimeout=30',
+    PUSHDOWN = ON,
+    CREDENTIAL = cred_mtls_test
+);
+GO
+CREATE EXTERNAL TABLE dbo.ext_mtls_dual (DUMMY VARCHAR(1) COLLATE Latin1_General_100_BIN2_UTF8)
+WITH (LOCATION = '[ISTAT].[SYS].[DUAL]', DATA_SOURCE = [Oracle-MTLS-TEST]);
+GO
+SELECT * FROM dbo.ext_mtls_dual;
+GO
+*/
+-- Hinweis 5b: HostNameInCertificate fehlt hier absichtlich, da zwei Hosts.
+-- Falls die Prüfung dann scheitert: Name aus dem Serverzertifikat (z. B. SAN)
+-- bei Andreas erfragen.
+
+
+-- =====================================================================
+-- 6) Aufräumen
+-- =====================================================================
+/*
+IF OBJECT_ID('dbo.ext_mtls_ddl') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_ddl;
+IF OBJECT_ID('dbo.ext_mtls_dual') IS NOT NULL DROP EXTERNAL TABLE dbo.ext_mtls_dual;
+IF EXISTS (SELECT 1 FROM sys.external_data_sources WHERE name = 'Oracle-MTLS-TEST')
+    DROP EXTERNAL DATA SOURCE [Oracle-MTLS-TEST];
+IF EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = 'cred_mtls_test')
+    DROP DATABASE SCOPED CREDENTIAL cred_mtls_test;
+GO
+*/

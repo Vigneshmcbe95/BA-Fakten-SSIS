@@ -1,0 +1,8 @@
+﻿Hallo zusammen,
+
+Run_Laden_FAKTEN.cmd und Run_Laden_DIM.cmd haben einen neuen, optionalen 9. Parameter: das Referenzdatum im Format JJJJMMTT (wie früher --ref-date).
+Bitte im UC4-Aufruf als 9. Argument ergänzen, z. B. … <Verfahren> <Datenbank> 20261104, aus derselben Variable wie früher --ref-date.
+Bitte erst nach dem Deployment der neuen Pakete umstellen, ohne 9. Parameter läuft alles wie bisher.
+
+Viele Grüße
+Nils
