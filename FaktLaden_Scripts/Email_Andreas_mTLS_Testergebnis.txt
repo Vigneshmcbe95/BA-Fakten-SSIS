@@ -1,17 +1,21 @@
+[ENTWURF - erst nach Netzwerk-Diagnose (Abschnitt 7 im Testskript) ergänzen und senden]
+
 Betreff: AW: Polybase ECO - langsam / wie performanter machen?
 
 Hallo Andreas,
 
-danke für die TCPS-Daten. Erste Tests von q0003713 (PolyBase, SQL Server 2022 CU26) gegen l9800022db.dst.baintern.de:57577, Service ISTAT, User BI_DM_EXPORT:
+danke für die TCPS-Daten. Tests von q0003713\abnahme21 (PolyBase, SQL Server 2022 CU26), Service ISTAT, User BI_DM_EXPORT, Wallet E:\Wallet\BI_DM_EXPORT\cwallet.sso:
 
-• 18.12. 11:40:21 – ohne Client-Zertifikat: „SSL Handshake Failure … alert handshake failure" (erwartet, Server verlangt Zertifikat)
-• 18.12. 11:43:53 und 11:48:45 – mit Client-Zertifikat aus E:\Wallet\BI_DM_EXPORT\cwallet.sso: kein Abbruch, aber nach 30 s bzw. 120 s „Network Operation Timed Out / Connection Dead"
+• 18.12. 11:40:21 – l9800022db:57577 ohne Client-Zertifikat: „SSL Handshake Failure … alert handshake failure" (erwartet, Server verlangt Zertifikat)
+• 18.12. 11:43:53 und 11:48:45 – l9800022db:57577 mit Client-Zertifikat: kein Abbruch, aber nach 30 s bzw. 120 s „Network Operation Timed Out / Connection Dead"
+• 18.12. 11:54:37 – l9801022db:57577 mit Client-Zertifikat: „TNS-12514 listener could not resolve SERVICE_NAME" – der TLS-Handshake mit Zertifikat klappt also, ISTAT läuft dort nur nicht (Failover-Knoten)
 
-Kannst du bitte im Listener-Log bzw. sqlnet-Trace der ISTAT nachsehen, was mit diesen Verbindungen passiert ist? Insbesondere:
-• Kommt das Zertifikat an und wird es akzeptiert?
-• Wird die Verbindung auf einen anderen Host/Port umgeleitet (Redirect)? Falls ja, welcher Port – der müsste von q0003713 aus ebenfalls freigeschaltet sein.
-• Wird der Zertifikats-Subject dem User BI_DM_EXPORT zugeordnet?
-• Variante mit ewallet.p12: Wie lautet das Wallet-Passwort für ewallet.p12 (bitte telefonisch oder auf sicherem Weg, nicht per Mail)? Der PolyBase-Treiber (DataDirect) liest vermutlich nur PKCS#12 und nicht das Oracle-Format cwallet.sso.
+Das Zertifikat wird demnach gelesen und vom Server angenommen. Auf l9800022db hängt die Verbindung aber nach dem Handshake.
+[Ergebnis Netzwerk-Diagnose hier ergänzen]
+
+Kannst du bitte im Listener-Log bzw. sqlnet-Trace auf l9800022db nachsehen, was mit den Verbindungen um 11:43:53 und 11:48:45 passiert ist? Insbesondere:
+• Wird die Verbindung nach dem Handshake auf einen anderen Host/Port umgeleitet (Redirect)? Falls ja, welcher – der müsste von q0003713 aus ebenfalls freigeschaltet sein.
+• Kommt die Anmeldung von BI_DM_EXPORT per Zertifikat an (Audit/Listener) und wird der Subject zugeordnet?
 
 Viele Grüße
 Nils

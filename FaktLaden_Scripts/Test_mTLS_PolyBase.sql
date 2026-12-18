@@ -22,6 +22,13 @@
               -> kein Zeitproblem, Verbindung hängt. Nächster Versuch: Variante A2 (l9801022db).
               Verdacht: DataDirect-Treiber liest cwallet.sso (Oracle-Format) nicht, nur PKCS#12
               -> Variante B mit ewallet.p12, Wallet-Passwort bei Andreas anfragen.
+   18.12.2026 11:54:37 Variante A2 (l9801022db): TNS-12514 listener could not resolve SERVICE_NAME
+              -> TLS-Handshake MIT Client-Zertifikat erfolgreich (Listener antwortet erst danach),
+              Treiber liest cwallet.sso. ISTAT läuft nur auf Knoten 1 (Knoten 2 = Failover).
+              Verdacht .sso widerlegt, Variante B nicht nötig.
+   18.12.2026 Geprüft: Instanz q0003713\abnahme21 (16.0.4265.3), Wallet-Dateien vom 09.12. vorhanden.
+   Offen: Knoten 1 hängt nach dem Handshake (Redirect auf gesperrten Port oder Login).
+   -> Abschnitt 7 (Netzwerk-Diagnose während Variante A), danach ggf. Listener-Log bei Andreas.
    ===================================================================== */
 
 -- =====================================================================
@@ -232,6 +239,36 @@ GO
 -- Hinweis 5b: HostNameInCertificate fehlt hier absichtlich, da zwei Hosts.
 -- Falls die Prüfung dann scheitert: Name aus dem Serverzertifikat (z. B. SAN)
 -- bei Andreas erfragen.
+
+
+-- =====================================================================
+-- 7) Netzwerk-Diagnose (PowerShell auf q0003713, NICHT in SSMS)
+--    Zeigt, ob Knoten 1 nach dem Handshake auf einen anderen Port/Host
+--    umleitet, der von q0003713 aus gesperrt ist.
+-- =====================================================================
+/*
+   a) IP von Knoten 1 ermitteln:
+        Resolve-DnsName l9800022db.dst.baintern.de
+
+   b) In SSMS Variante A (Block 2, LoginTimeout=120) starten - hängt ca. 2 min.
+
+   c) WÄHREND SSMS hängt, in PowerShell 2-3 Mal ausführen (<IP> ersetzen):
+        Get-NetTCPConnection -RemoteAddress <IP> | Select-Object LocalPort, RemoteAddress, RemotePort, State, OwningProcess
+        Get-NetTCPConnection -State SynSent | Select-Object RemoteAddress, RemotePort, OwningProcess
+
+   Auswertung:
+   • Zusätzliche Verbindung auf anderen Port/IP im Status SynSent
+       -> Redirect wird von der Firewall blockiert -> Freischaltung dieses Ports beantragen.
+   • Nur Port 57577 im Status Established
+       -> Verbindung steht, Server antwortet nicht -> Login auf Knoten 1, Listener-Log (Andreas).
+   • 57577 verschwindet, nichts Neues
+       -> Server beendet die Verbindung -> Listener-Log (Andreas).
+
+   Optional, falls vorhanden:
+   • sqlplus (where sqlplus) mit sqlnet-Trace -> zeigt Redirect/Login-Schritte im Klartext.
+   • openssl s_client -connect l9800022db.dst.baintern.de:57577 -showcerts
+       -> Serverzertifikat, TLS-Version, "Acceptable client certificate CA names".
+*/
 
 
 -- =====================================================================
