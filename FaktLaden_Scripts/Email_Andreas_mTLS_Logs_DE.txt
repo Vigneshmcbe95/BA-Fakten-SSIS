@@ -1,0 +1,26 @@
+Betreff: mTLS ISTAT – Bitte um Logs zu unseren Testzeitpunkten (21.12.)
+
+Hallo Andreas,
+
+danke Mathias für die Freigabe von Port 57577. Das Ergebnis ist leider unverändert, das Netzwerk war also nicht die Ursache.
+
+Stand unserer Tests (von q0003713 auf l9800022db:57577):
+• Service ISTAT_X (bewusst falsch): sofort TNS-12514. Der Listener empfängt und beantwortet unsere Anfrage nach dem TLS-Handshake mit Zertifikat.
+• Service ISTAT: keine Antwort, Abbruch nach 60–120 s (Timeout).
+
+Netzwerk, Zertifikat und Handshake funktionieren also bis zum Listener. Die Verbindung hängt erst nach der Übergabe an die ISTAT-Datenbank bzw. bei der Anmeldung.
+
+Bitte schick uns die Einträge aus Listener-Log, Alert-Log und ggf. sqlnet-Trace zu diesen Zeitpunkten (21.12.2026):
+• 08:54–08:57, 10:15–10:17, 10:46–10:48, 10:49–10:51 → Service ISTAT, Timeout
+• 10:42:38 und 10:42:42 → Service ISTAT_X, TNS-12514 (zum Vergleich)
+
+Zusätzlich bitte prüfen:
+• Ist der Wallet auch für den DB-Prozess von ISTAT konfiguriert (sqlnet.ora im DB-Home bzw. WALLET_ROOT), nicht nur für den Listener?
+• Enthält SQLNET.AUTHENTICATION_SERVICES auf dem DB-Server TCPS?
+• Läuft ISTAT mit Shared Server? Falls ja: Dispatcher mit TCPS?
+• PolyBase übergibt technisch bedingt zusätzlich den Benutzernamen BI_DM_EXPORT. Kommt die Anmeldung als reine Zertifikatsanmeldung an oder mit Benutzername?
+
+Falls es hilft, wiederholen wir den Test gern zu einer abgestimmten Uhrzeit, während du die Logs mitverfolgst.
+
+Viele Grüße
+Nils
