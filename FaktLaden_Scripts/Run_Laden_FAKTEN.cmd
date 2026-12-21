@@ -189,8 +189,12 @@ if /i "!AUTH_MODUS!"=="KENNWORT" (
 )
 
 set SET_WALLET=
+set WALLET_QUELLE=via POLYBASEWALLET
 if "!AUTH_MODUS!"=="ZERTIFIKAT" (
-    if "!ATOMIC_ORACLE_WALLET!"=="" set ATOMIC_ORACLE_WALLET=E:\Wallet\!ATOMIC_ORACLE_USERNAME!\cwallet.sso
+    if "!ATOMIC_ORACLE_WALLET!"=="" (
+        set ATOMIC_ORACLE_WALLET=E:\Wallet\!ATOMIC_ORACLE_USERNAME!\cwallet.sso
+        set WALLET_QUELLE=Standardpfad, POLYBASEWALLET leer
+    )
     set ATOMIC_ORACLE_PASSWORD=
     set SET_WALLET=/SET \Package.Variables[BA::WalletPfad].Value;"!ATOMIC_ORACLE_WALLET!"
 )
@@ -380,7 +384,7 @@ if !AUTH_MODUS_UNGUELTIG!==1 (
     echo [%DATE% %TIME%] [FEHLER]   POLYBASEANMELDUNG ungueltig: !ATOMIC_ANMELDUNG! ^(erlaubt: KENNWORT, ZERTIFIKAT oder leer^) >> "!LOGFILE!"
     set VALIDATION_FAILED=1
 ) else if "!AUTH_MODUS!"=="ZERTIFIKAT" (
-    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_WALLET     = !ATOMIC_ORACLE_WALLET! ^(via POLYBASEWALLET^) >> "!LOGFILE!"
+    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_WALLET     = !ATOMIC_ORACLE_WALLET! ^(!WALLET_QUELLE!^) >> "!LOGFILE!"
     echo [%DATE% %TIME%] [INFO]     ATOMIC_ORACLE_PASSWORD wird im Zertifikatsmodus nicht benoetigt >> "!LOGFILE!"
     if not exist "!ATOMIC_ORACLE_WALLET!" (
         echo [%DATE% %TIME%] [FEHLER]   Wallet nicht gefunden unter: !ATOMIC_ORACLE_WALLET! >> "!LOGFILE!"
