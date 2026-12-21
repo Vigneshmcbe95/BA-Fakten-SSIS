@@ -622,7 +622,7 @@ IF EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = N'" & _cre
     ' VerbindungsOptionen - Liefert CONNECTION_OPTIONS der Data Source.
     '   Kennwortmodus   : nur LoginTimeout (wie bisher)
     '   Zertifikatsmodus: TLS mit Client-Zertifikat aus dem Wallet (getestet
-    '                     21.12.2026, Test 5 V1). EncryptionLevel=0 schaltet die
+    '                     mit Test 5 V1). EncryptionLevel=0 schaltet die
     '                     Oracle-Netzverschluesselung (ANO) ab - sonst haengt die
     '                     Anmeldung ueber TCPS (entspricht
     '                     IGNORE_ANO_ENCRYPTION_FOR_TCPS=TRUE beim Oracle-Client).

@@ -162,8 +162,8 @@ Partial Public Class ScriptMain
                     Dim hinweis As String =
                         "Prozedur " & procName & " erwartet " & tatsaechlicheParameter.ToString() &
                         " Parameter, SCR21 ruft aber mit " & erwarteteParameter.ToString() &
-                        " Parametern auf (seit Einfuehrung von @MowIdListe am 2026-06-05). " &
-                        "Bitte die Prozedur um den 11. Parameter @MowIdListe (nvarchar, kommagetrennte mow_ids) erweitern."
+                        " Parametern auf (seit Einfuehrung von @MowIdListe)." &
+                        " Bitte die Prozedur um den 11. Parameter @MowIdListe (nvarchar, kommagetrennte mow_ids) erweitern."
                     cntFehler += 1
                     FehlerSetzen(connStr, v.ID, hinweis)
                     ProtokollSchreiben(connStr, v.Verfahren, "FEHLER_SCR17", hinweis)

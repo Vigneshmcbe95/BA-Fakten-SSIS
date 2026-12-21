@@ -9,10 +9,6 @@ setlocal enabledelayedexpansion
 ::                Kombination Verfahren + Datenbank, wenn der Abbruch ueber UC4/Automic
 ::                das SSIS-Paket nicht beendet hat.
 ::
-:: AUTOR:         Nils Ruemmeli
-:: ERSTELLT AM:   22.10.2026
-:: ZULETZT GEAENDERT: 22.10.2026
-::
 :: BESCHREIBUNG:
 ::   Ein Abbruch in UC4/Automic beendet nur die cmd.exe des Jobs (Run_Laden_FAKTEN.cmd).
 ::   Der Kindprozess DTExec.exe laeuft weiter. Dieses Skript sucht den DTExec-Prozess
