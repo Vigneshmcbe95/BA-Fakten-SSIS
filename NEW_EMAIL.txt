@@ -1,0 +1,32 @@
+Betreff: PolyBase-Anmeldung per Zertifikat – bereit zum Test
+
+Hallo Sebastian,
+
+die Anmeldung per Zertifikat (mTLS) ist jetzt in beiden Paketen umgesetzt, Fakten und DIM. Beide Anmeldearten funktionieren. Welche verwendet wird, legt nur das CMD fest. An den UC4-Jobs muss nichts geändert werden.
+
+Wo wird umgeschaltet?
+In Run_Laden_FAKTEN.cmd und Run_Laden_DIM.cmd steht in Abschnitt 2 diese Zeile:
+
+   set AUTH_MODUS=KENNWORT
+
+• KENNWORT (aktuell eingestellt) = wie bisher. Das Kennwort kommt aus POLYBASEAUTH in UC4, der Port aus dem UC4-Aufruf (57575).
+• ZERTIFIKAT = Anmeldung per Zertifikat. Es wird kein Kennwort benötigt, das Wallet E:\Wallet\<Oracle-Benutzer>\cwallet.sso wird automatisch verwendet. Den Port stellt das CMD selbst auf 57577 um.
+
+Wie testen?
+1. Eine Kopie des CMD anlegen und darin "set AUTH_MODUS=ZERTIFIKAT" eintragen.
+2. Die Kopie mit den normalen Parametern starten, zum Beispiel:
+   Run_Laden_FAKTEN_Test.cmd BI_DM_EXPORT abnahme21 <STL-Datei> ISTAT l9800022db.dst.baintern.de:57575 "" <Verfahren> msi_dm_bst_v3
+   Für DIM genauso mit der Kopie von Run_Laden_DIM.cmd.
+3. Im Log prüfen:
+   • „AUTH_MODUS = ZERTIFIKAT (festgelegt im CMD)“
+   • „Port fuer Zertifikat: ...:57575 ersetzt durch ...:57577“
+   • die Daten wurden geladen
+   • am Ende „Exitcode: 0“
+
+Hinweise
+• Die Umstellung gilt für alle Jobs auf dem Server, die dieses CMD verwenden.
+• Zurückschalten: die Zeile wieder auf KENNWORT setzen.
+• Auf ISTAT kann sich BI_DM_EXPORT nur noch per Zertifikat anmelden. Der Kennwortmodus funktioniert dort also nur mit einem Benutzer, der noch ein Kennwort hat.
+
+Viele Grüße
+Nils
