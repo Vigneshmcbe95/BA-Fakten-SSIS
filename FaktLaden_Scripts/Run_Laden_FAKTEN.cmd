@@ -188,9 +188,13 @@ if /i "!AUTH_MODUS!"=="KENNWORT" (
     set AUTH_MODUS_UNGUELTIG=1
 )
 
+:: BA::CredKennwort nur im Kennwortmodus per /SET setzen: DTExec lehnt einen
+:: leeren /SET-Wert als ungueltiges Argument ab und bricht den Start ab.
 set SET_WALLET=
+set SET_KENNWORT=/SET \Package.Variables[BA::CredKennwort].Value;"!ATOMIC_ORACLE_PASSWORD!"
 set WALLET_QUELLE=via POLYBASEWALLET
 if "!AUTH_MODUS!"=="ZERTIFIKAT" (
+    set SET_KENNWORT=
     if "!ATOMIC_ORACLE_WALLET!"=="" (
         set ATOMIC_ORACLE_WALLET=E:\Wallet\!ATOMIC_ORACLE_USERNAME!\cwallet.sso
         set WALLET_QUELLE=Standardpfad, POLYBASEWALLET leer
@@ -597,8 +601,7 @@ echo ----------------------------------------------- >> "!LOGFILE!"
   /SET \Package.Variables[BA::STLOrdner].Value;"!PARAM_STL_ORDNER!" ^
   /SET \Package.Variables[BA::STLDateiname].Value;"!PARAM_STL_DATEINAME!" ^
   /SET \Package.Variables[BA::OrdnerArchiv].Value;"!PARAM_ORDNER_ARCHIV!" ^
-  /SET \Package.Variables[BA::CredBenutzername].Value;"!ATOMIC_ORACLE_USERNAME!" ^
-  /SET \Package.Variables[BA::CredKennwort].Value;"!ATOMIC_ORACLE_PASSWORD!" ^
+  /SET \Package.Variables[BA::CredBenutzername].Value;"!ATOMIC_ORACLE_USERNAME!" !SET_KENNWORT! ^
   /SET \Package.Variables[BA::Maxparallel].Value;"!PARAM_MAXPARALLEL!" ^
   /SET \Package.Variables[BA::ExtSourceName].Value;"!PARAM_EXT_SOURCE_NAME!" ^
   /SET \Package.Variables[BA::ExtSourceLocation].Value;"!PARAM_EXT_SOURCE_LOCATION!" ^
