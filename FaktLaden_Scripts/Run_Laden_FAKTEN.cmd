@@ -19,12 +19,11 @@ setlocal enabledelayedexpansion
 ::
 ::   %1 = Oracle-Benutzername
 ::   Oracle-Kennwort wird ueber UC4-Variable %POLYBASEAUTH% bereitgestellt
-::   Anmeldeart Oracle (Schalter) ueber UC4-Variable %POLYBASEANMELDUNG%:
-::        KENNWORT   -> Anmeldung per Kennwort (POLYBASEAUTH), Wallet wird ignoriert
-::        ZERTIFIKAT -> Anmeldung per Zertifikat/mTLS, POLYBASEAUTH wird NICHT benoetigt
-::        leer       -> automatisch: ZERTIFIKAT wenn POLYBASEWALLET gesetzt, sonst KENNWORT
-::   Oracle-Wallet ueber UC4-Variable %POLYBASEWALLET% (optional)
-::        leer bei ZERTIFIKAT -> Standard E:\Wallet\<Oracle-Benutzer %1>\cwallet.sso
+::   Anmeldeart Oracle wird NUR in diesem CMD festgelegt (ABSCHNITT 2, set AUTH_MODUS=...):
+::        KENNWORT   -> wie bisher, Kennwort aus UC4-Variable POLYBASEAUTH, Port aus %5/%6
+::        ZERTIFIKAT -> mTLS mit Wallet E:\Wallet\<Oracle-Benutzer %1>\cwallet.sso, kein
+::                      Kennwort, Port in %5/%6 wird durch ZERTIFIKAT_PORT ersetzt
+::        Die UC4-Aufrufe bleiben in beiden Faellen unveraendert.
 ::        -> BA::WalletPfad (nur per /SET im Zertifikatsmodus)
 ::   %2 = SQL Server Instanz (z.B. Mig2022)
 ::   %3 = Vollstaendiger Windows-Pfad zur Steuerliste-CSV-Datei
@@ -58,10 +57,8 @@ setlocal enabledelayedexpansion
 ::     set POLYBASEAUTH=meinKennwort
 ::     Run_Laden_FAKTEN.cmd myuser Mig2022 C:\Fakten\STL\Valide\steuerliste_fakten.csv ESTAT cman-idst.idst.ibaintern.de:55436 "" FAKTEN msi_dm_lst_sgbii
 ::
-::   Manuell mit Zertifikat (mTLS, TCPS-Port):
-::     set POLYBASEANMELDUNG=ZERTIFIKAT
-::     set POLYBASEWALLET=E:\Wallet\BI_DM_EXPORT\cwallet.sso   (optional, sonst Standardpfad)
-::     Run_Laden_FAKTEN.cmd BI_DM_EXPORT abnahme21 <STL-Datei> ISTAT l9800022db.dst.baintern.de:57577 "" BST msi_dm_bst_v3
+::   Mit Zertifikat (mTLS):
+::     In ABSCHNITT 2 "set AUTH_MODUS=ZERTIFIKAT" eintragen - Aufruf bleibt unveraendert.
 ::
 :: UNTERSCHIEDE ZU Run_Laden_DIM.cmd:
 ::   - SSIS-Paket: Laden_FAKTEN.dtsx (statt Laden_DIM.dtsx)
@@ -105,8 +102,6 @@ setlocal enabledelayedexpansion
 
 set ATOMIC_ORACLE_USERNAME=%~1
 set ATOMIC_ORACLE_PASSWORD=%POLYBASEAUTH%
-set ATOMIC_ORACLE_WALLET=%POLYBASEWALLET%
-set ATOMIC_ANMELDUNG=%POLYBASEANMELDUNG%
 set ATOMIC_INSTANCE=%~2
 set ATOMIC_STL_FULLPATH=%~3
 set ATOMIC_ENVIRONMENT=%~4
@@ -168,17 +163,19 @@ set PARAM_PARAMETERTABELLE=tm_!ATOMIC_DATENBANKNAME!_param
 set SET_REFDATUM=
 if not "!ATOMIC_REFDATUM!"=="" set SET_REFDATUM=/SET \Package.Variables[BA::RefDatum].Value;"!ATOMIC_REFDATUM!"
 
-:: --- Anmeldeart Oracle (Schalter POLYBASEANMELDUNG) ---
-::   KENNWORT   : wie bisher, Kennwort aus POLYBASEAUTH, kein Wallet
-::   ZERTIFIKAT : mTLS, Wallet aus POLYBASEWALLET oder Standardpfad, kein Kennwort
-::   leer       : automatisch - ZERTIFIKAT wenn POLYBASEWALLET gesetzt, sonst KENNWORT
+:: --- Anmeldeart Oracle: wird NUR hier festgelegt ---
+:: Zum Umschalten nur die Zeile "set AUTH_MODUS=..." aendern:
+::   KENNWORT   : wie bisher, Kennwort aus UC4-Variable POLYBASEAUTH, Port aus %5/%6
+::   ZERTIFIKAT : mTLS mit Wallet, kein Kennwort; der Port aus %5/%6 wird durch
+::                ZERTIFIKAT_PORT ersetzt, die UC4-Aufrufe bleiben unveraendert
+:: Umgebungsvariablen zur Anmeldeart werden bewusst NICHT ausgewertet.
 :: BA::WalletPfad wird nur im Zertifikatsmodus per /SET gesetzt - so laeuft der
 :: Kennwortmodus auch mit einem Paket ohne diese Variable. Das Paket entscheidet
 :: allein anhand von BA::WalletPfad (gesetzt = Zertifikat, leer = Kennwort).
-set AUTH_MODUS=!ATOMIC_ANMELDUNG!
-if "!AUTH_MODUS!"=="" (
-    if "!ATOMIC_ORACLE_WALLET!"=="" (set AUTH_MODUS=KENNWORT) else (set AUTH_MODUS=ZERTIFIKAT)
-)
+set AUTH_MODUS=KENNWORT
+set ZERTIFIKAT_PORT=57577
+set ZERTIFIKAT_WALLET=E:\Wallet\!ATOMIC_ORACLE_USERNAME!\cwallet.sso
+
 set AUTH_MODUS_UNGUELTIG=0
 if /i "!AUTH_MODUS!"=="KENNWORT" (
     set AUTH_MODUS=KENNWORT
@@ -191,18 +188,22 @@ if /i "!AUTH_MODUS!"=="KENNWORT" (
 :: BA::CredKennwort nur im Kennwortmodus per /SET setzen: DTExec lehnt einen
 :: leeren /SET-Wert als ungueltiges Argument ab und bricht den Start ab.
 set SET_WALLET=
+set ATOMIC_ORACLE_WALLET=
 set SET_KENNWORT=/SET \Package.Variables[BA::CredKennwort].Value;"!ATOMIC_ORACLE_PASSWORD!"
-set WALLET_QUELLE=via POLYBASEWALLET
+set HOSTPORT_UC4=!ATOMIC_ORACLE_HOSTPORT!
 if "!AUTH_MODUS!"=="ZERTIFIKAT" (
     set SET_KENNWORT=
-    if "!ATOMIC_ORACLE_WALLET!"=="" (
-        set ATOMIC_ORACLE_WALLET=E:\Wallet\!ATOMIC_ORACLE_USERNAME!\cwallet.sso
-        set WALLET_QUELLE=Standardpfad, POLYBASEWALLET leer
-    )
     set ATOMIC_ORACLE_PASSWORD=
-    set SET_WALLET=/SET \Package.Variables[BA::WalletPfad].Value;"!ATOMIC_ORACLE_WALLET!"
+    set ATOMIC_ORACLE_WALLET=!ZERTIFIKAT_WALLET!
+    set SET_WALLET=/SET \Package.Variables[BA::WalletPfad].Value;"!ZERTIFIKAT_WALLET!"
+    if not "!ATOMIC_ORACLE_HOSTPORT!"=="" (
+        for /f "tokens=1 delims=:" %%h in ("!ATOMIC_ORACLE_HOSTPORT!") do set ATOMIC_ORACLE_HOSTPORT=%%h:!ZERTIFIKAT_PORT!
+    )
+    if not "!ATOMIC_ORACLE_HOSTPORT_SECONDARY!"=="" if not "!ATOMIC_ORACLE_HOSTPORT_SECONDARY!"=="""" (
+        for /f "tokens=1 delims=:" %%h in ("!ATOMIC_ORACLE_HOSTPORT_SECONDARY!") do set ATOMIC_ORACLE_HOSTPORT_SECONDARY=%%h:!ZERTIFIKAT_PORT!
+    )
+    set PARAM_EXT_SOURCE_LOCATION=oracle://!ATOMIC_ORACLE_HOSTPORT!
 )
-if "!AUTH_MODUS!"=="KENNWORT" set ATOMIC_ORACLE_WALLET=
 
 :: --- Dateipfade ---
 set PARAM_STL_ORDNER=!ATOMIC_STL_ORDNER!
@@ -382,13 +383,14 @@ if "!ATOMIC_ORACLE_USERNAME!"=="" (
     echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_USERNAME ist gesetzt >> "!LOGFILE!"
 )
 
-echo [%DATE% %TIME%] [INFO]     AUTH_MODUS               = !AUTH_MODUS! ^(POLYBASEANMELDUNG=!ATOMIC_ANMELDUNG!^) >> "!LOGFILE!"
+echo [%DATE% %TIME%] [INFO]     AUTH_MODUS               = !AUTH_MODUS! ^(festgelegt im CMD^) >> "!LOGFILE!"
 
 if !AUTH_MODUS_UNGUELTIG!==1 (
-    echo [%DATE% %TIME%] [FEHLER]   POLYBASEANMELDUNG ungueltig: !ATOMIC_ANMELDUNG! ^(erlaubt: KENNWORT, ZERTIFIKAT oder leer^) >> "!LOGFILE!"
+    echo [%DATE% %TIME%] [FEHLER]   AUTH_MODUS im CMD ungueltig: !AUTH_MODUS! ^(erlaubt: KENNWORT oder ZERTIFIKAT^) >> "!LOGFILE!"
     set VALIDATION_FAILED=1
 ) else if "!AUTH_MODUS!"=="ZERTIFIKAT" (
-    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_WALLET     = !ATOMIC_ORACLE_WALLET! ^(!WALLET_QUELLE!^) >> "!LOGFILE!"
+    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_WALLET     = !ATOMIC_ORACLE_WALLET! >> "!LOGFILE!"
+    echo [%DATE% %TIME%] [INFO]     Port fuer Zertifikat: !HOSTPORT_UC4! ersetzt durch !ATOMIC_ORACLE_HOSTPORT! >> "!LOGFILE!"
     echo [%DATE% %TIME%] [INFO]     ATOMIC_ORACLE_PASSWORD wird im Zertifikatsmodus nicht benoetigt >> "!LOGFILE!"
     if not exist "!ATOMIC_ORACLE_WALLET!" (
         echo [%DATE% %TIME%] [FEHLER]   Wallet nicht gefunden unter: !ATOMIC_ORACLE_WALLET! >> "!LOGFILE!"
