@@ -8,6 +8,10 @@ setlocal enabledelayedexpansion
 :: ZWECK:         Fuehrt das SSIS-Paket "Laden_FAKTEN.dtsx" zentral aus
 ::                fuer ALLE Verfahren (DWH, AST, BB, BST, FST, LST, etc.)
 ::
+:: AUTOR:         Nils Ruemmeli
+:: ERSTELLT AM:   06.05.2026
+:: ZULETZT GEAENDERT: 21.12.2026
+::
 :: BESCHREIBUNG:
 ::   ZENTRALES Ladeskript - liegt einmalig unter Ladepakete.
 ::   UC4/Automic ruft dieses eine CMD fuer jedes Verfahren auf.
