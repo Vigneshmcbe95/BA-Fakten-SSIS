@@ -1,0 +1,7 @@
+Betreff: AW: Polybase ECO - langsam / wie performanter machen?
+
+EN:
+Hi Andreas, thanks, your IGNORE_ANO_ENCRYPTION_FOR_TCPS hint was the fix: with ANO encryption switched off in the PolyBase driver, certificate login as BI_DM_EXPORT now works reliably, so we won't need the session tomorrow. Best, Nils
+
+DE:
+Hallo Andreas, danke, dein Hinweis auf IGNORE_ANO_ENCRYPTION_FOR_TCPS war die Lösung: Mit abgeschalteter ANO-Verschlüsselung im PolyBase-Treiber klappt die Zertifikatsanmeldung als BI_DM_EXPORT jetzt stabil, der Termin morgen ist also nicht mehr nötig. Gruß Nils
