@@ -47,7 +47,17 @@ Partial Public Class ScriptMain
         ' ─────────────────────────────────────────────────────────
         Log("Oracle Credentials")
         validierungOK = PruefeParam("BA::CredBenutzername", "ATOMIC_ORACLE_USERNAME", False) And validierungOK
-        validierungOK = PruefeParam("BA::CredKennwort", "ATOMIC_ORACLE_PASSWORD", True) And validierungOK  ' Wert verborgen
+
+        ' Anmeldeart: ist BA::WalletPfad gesetzt -> Zertifikat (mTLS), sonst Kennwort.
+        ' LeseVariable liefert leer, wenn die Variable im Paket fehlt (= Kennwort-Modus).
+        Dim walletPfad As String = LeseVariable("BA::WalletPfad")
+        If String.IsNullOrEmpty(walletPfad) Then
+            Log("Anmeldeart: KENNWORT")
+            validierungOK = PruefeParam("BA::CredKennwort", "ATOMIC_ORACLE_PASSWORD", True) And validierungOK  ' Wert verborgen
+        Else
+            Log("Anmeldeart: ZERTIFIKAT (mTLS) - Kennwort wird nicht benoetigt")
+            validierungOK = PruefeParam("BA::WalletPfad", "POLYBASEWALLET", False) And validierungOK
+        End If
 
         ' ─────────────────────────────────────────────────────────
         ' ABSCHNITT 3 – Steuerlisten

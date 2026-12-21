@@ -19,6 +19,11 @@ setlocal enabledelayedexpansion
 ::
 ::   %1 = Oracle-Benutzername
 ::   Oracle-Kennwort wird ueber UC4-Variable %POLYBASEAUTH% bereitgestellt
+::   Oracle-Wallet (Zertifikatsanmeldung/mTLS) ueber UC4-Variable %POLYBASEWALLET%
+::        (z.B. E:\Wallet\BI_DM_EXPORT\cwallet.sso)
+::        -> gesetzt: Anmeldung per Zertifikat, POLYBASEAUTH wird NICHT benoetigt
+::        -> leer   : Anmeldung per Kennwort wie bisher
+::        -> BA::WalletPfad = %POLYBASEWALLET% (nur per /SET, wenn gesetzt)
 ::   %2 = SQL Server Instanz (z.B. Mig2022)
 ::   %3 = Vollstaendiger Windows-Pfad zur Steuerliste-CSV-Datei
 ::        (z.B. C:\Fakten\STL\Valide\steuerliste_fakten.csv)
@@ -50,6 +55,11 @@ setlocal enabledelayedexpansion
 ::   Manuell (Test/Notfall):
 ::     set POLYBASEAUTH=meinKennwort
 ::     Run_Laden_FAKTEN.cmd myuser Mig2022 C:\Fakten\STL\Valide\steuerliste_fakten.csv ESTAT cman-idst.idst.ibaintern.de:55436 "" FAKTEN msi_dm_lst_sgbii
+::
+::   Manuell mit Zertifikat (mTLS, TCPS-Port):
+::     set POLYBASEAUTH=
+::     set POLYBASEWALLET=E:\Wallet\BI_DM_EXPORT\cwallet.sso
+::     Run_Laden_FAKTEN.cmd BI_DM_EXPORT abnahme21 <STL-Datei> ISTAT l9800022db.dst.baintern.de:57577 "" BST msi_dm_bst_v3
 ::
 :: UNTERSCHIEDE ZU Run_Laden_DIM.cmd:
 ::   - SSIS-Paket: Laden_FAKTEN.dtsx (statt Laden_DIM.dtsx)
@@ -93,6 +103,7 @@ setlocal enabledelayedexpansion
 
 set ATOMIC_ORACLE_USERNAME=%~1
 set ATOMIC_ORACLE_PASSWORD=%POLYBASEAUTH%
+set ATOMIC_ORACLE_WALLET=%POLYBASEWALLET%
 set ATOMIC_INSTANCE=%~2
 set ATOMIC_STL_FULLPATH=%~3
 set ATOMIC_ENVIRONMENT=%~4
@@ -153,6 +164,18 @@ set PARAM_PARAMETERTABELLE=tm_!ATOMIC_DATENBANKNAME!_param
 :: --- Referenzdatum (optional) ---
 set SET_REFDATUM=
 if not "!ATOMIC_REFDATUM!"=="" set SET_REFDATUM=/SET \Package.Variables[BA::RefDatum].Value;"!ATOMIC_REFDATUM!"
+
+:: --- Anmeldeart Oracle: Zertifikat (mTLS) wenn POLYBASEWALLET gesetzt, sonst Kennwort ---
+:: Im Zertifikatsmodus wird kein Kennwort ans Paket uebergeben.
+:: BA::WalletPfad wird nur per /SET gesetzt, wenn ein Wallet angegeben ist -
+:: so laeuft der Kennwortmodus auch mit einem Paket ohne diese Variable.
+set AUTH_MODUS=KENNWORT
+set SET_WALLET=
+if not "!ATOMIC_ORACLE_WALLET!"=="" (
+    set AUTH_MODUS=ZERTIFIKAT
+    set ATOMIC_ORACLE_PASSWORD=
+    set SET_WALLET=/SET \Package.Variables[BA::WalletPfad].Value;"!ATOMIC_ORACLE_WALLET!"
+)
 
 :: --- Dateipfade ---
 set PARAM_STL_ORDNER=!ATOMIC_STL_ORDNER!
@@ -332,11 +355,22 @@ if "!ATOMIC_ORACLE_USERNAME!"=="" (
     echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_USERNAME ist gesetzt >> "!LOGFILE!"
 )
 
-if "!ATOMIC_ORACLE_PASSWORD!"=="" (
-    echo [%DATE% %TIME%] [FEHLEND]  ATOMIC_ORACLE_PASSWORD ^(UC4-Variable POLYBASEAUTH nicht gesetzt^) >> "!LOGFILE!"
-    set VALIDATION_FAILED=1
+echo [%DATE% %TIME%] [INFO]     AUTH_MODUS               = !AUTH_MODUS! >> "!LOGFILE!"
+
+if "!AUTH_MODUS!"=="ZERTIFIKAT" (
+    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_WALLET     = !ATOMIC_ORACLE_WALLET! ^(via POLYBASEWALLET^) >> "!LOGFILE!"
+    echo [%DATE% %TIME%] [INFO]     ATOMIC_ORACLE_PASSWORD wird im Zertifikatsmodus nicht benoetigt >> "!LOGFILE!"
+    if not exist "!ATOMIC_ORACLE_WALLET!" (
+        echo [%DATE% %TIME%] [FEHLER]   Wallet nicht gefunden unter: !ATOMIC_ORACLE_WALLET! >> "!LOGFILE!"
+        set VALIDATION_FAILED=1
+    )
 ) else (
-    echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_PASSWORD ist gesetzt via POLYBASEAUTH [Wert verborgen] >> "!LOGFILE!"
+    if "!ATOMIC_ORACLE_PASSWORD!"=="" (
+        echo [%DATE% %TIME%] [FEHLEND]  ATOMIC_ORACLE_PASSWORD ^(UC4-Variable POLYBASEAUTH nicht gesetzt^) >> "!LOGFILE!"
+        set VALIDATION_FAILED=1
+    ) else (
+        echo [%DATE% %TIME%] [OK]       ATOMIC_ORACLE_PASSWORD ist gesetzt via POLYBASEAUTH [Wert verborgen] >> "!LOGFILE!"
+    )
 )
 
 if "!ATOMIC_INSTANCE!"=="" (
@@ -517,6 +551,7 @@ echo [%DATE% %TIME%] Oracle Host:Port (primaer)   : !ATOMIC_ORACLE_HOSTPORT! >> 
 echo [%DATE% %TIME%] Oracle Host:Port (sekundaer) : !ATOMIC_ORACLE_HOSTPORT_SECONDARY! >> "!LOGFILE!"
 echo [%DATE% %TIME%] EXT Source Name : !PARAM_EXT_SOURCE_NAME! >> "!LOGFILE!"
 echo [%DATE% %TIME%] EXT Source Loc  : !PARAM_EXT_SOURCE_LOCATION! >> "!LOGFILE!"
+echo [%DATE% %TIME%] Anmeldeart      : !AUTH_MODUS! >> "!LOGFILE!"
 echo [%DATE% %TIME%] EXT Table Loc   : !PARAM_EXT_TABLE_LOCATION! >> "!LOGFILE!"
 echo [%DATE% %TIME%] Parameter DB    : !PARAM_PARAMETER_DB! >> "!LOGFILE!"
 echo [%DATE% %TIME%] Parametertabelle: !PARAM_PARAMETERTABELLE! >> "!LOGFILE!"
@@ -548,7 +583,7 @@ echo ----------------------------------------------- >> "!LOGFILE!"
   /SET \Package.Variables[BA::partition_schema].Value;"!PARAM_PARTITION_SCHEMA!" ^
   /SET \Package.Variables[BA::SteuerlistenTabelle].Value;"!PARAM_STEUERLISTEN_TABELLE!" ^
   /SET \Package.Variables[BA::ParameterDB].Value;"!PARAM_PARAMETER_DB!" ^
-  /SET \Package.Variables[BA::Parametertabelle].Value;"!PARAM_PARAMETERTABELLE!" !SET_REFDATUM! ^
+  /SET \Package.Variables[BA::Parametertabelle].Value;"!PARAM_PARAMETERTABELLE!" !SET_REFDATUM! !SET_WALLET! ^
   >> "!LOGFILE!" 2>&1
 
 set SSIS_EXIT=!ERRORLEVEL!

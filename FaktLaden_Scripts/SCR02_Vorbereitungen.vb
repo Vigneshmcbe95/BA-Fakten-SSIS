@@ -12,6 +12,8 @@ Imports Microsoft.SqlServer.Dts.Runtime
 '                 Fehlerhistorie, PolyBase Master Key, Credential, External
 '                 Data Source, ext-Schema, externe DDL-Tabelle und lokale
 '                 dbo-Kopie.
+'  Anmeldung    : BA::WalletPfad gesetzt -> Oracle-Anmeldung per Zertifikat
+'                 (mTLS, IDENTIFIED EXTERNALLY), sonst Kennwort (BA::CredKennwort)
 '  Wiederholung : 3 Versuche je SQL-Anweisung, 30 s Wartezeit
 '  Protokoll    : Nur SSIS-Events (FireInformation / FireError)
 ' =============================================================================
@@ -44,6 +46,13 @@ Partial Public Class ScriptMain
     Private _partitionSchema As String = String.Empty
     Private _credName As String = String.Empty
     Private _extLoginTimeout As String = String.Empty
+    ' Pfad zum Oracle-Wallet (cwallet.sso). Gesetzt = Zertifikatsanmeldung (mTLS),
+    ' leer = Kennwortanmeldung wie bisher.
+    Private _walletPfad As String = String.Empty
+
+    ' Platzhalter-SECRET fuer das Credential im Zertifikatsmodus. PolyBase verlangt
+    ' ein Credential, Oracle prueft bei IDENTIFIED EXTERNALLY aber nur das Zertifikat.
+    Private Const MTLS_PLATZHALTER_SECRET As String = "mTLS-Zertifikat"
 
     ' -----------------------------------------------------------------------
     ' Main - Einstiegspunkt - steuert den Ablauf des Skripts.
@@ -195,11 +204,37 @@ Partial Public Class ScriptMain
         _steuerlistenTabelle = Dts.Variables("BA::SteuerlistenTabelle").Value.ToString().Trim()
         _partitionSchema = Dts.Variables("BA::partition_schema").Value.ToString().Trim()
         _extLoginTimeout = Dts.Variables("BA::LoginTimeout").Value.ToString().Trim()
+        _walletPfad = LeseVariableOptional("BA::WalletPfad")
         _credName = _server & "_" & _credBenutzer & "_FAKT"
 
         Log("Steuerlisten-Tabelle: dbo." & _steuerlistenTabelle)
+        If IstZertifikatsModus() Then
+            Log("Anmeldeart: ZERTIFIKAT (mTLS), Wallet: " & _walletPfad)
+        Else
+            Log("Anmeldeart: KENNWORT")
+        End If
 
     End Sub
+
+    ' -----------------------------------------------------------------------
+    ' IstZertifikatsModus - True, wenn die Oracle-Anmeldung per Zertifikat
+    ' (mTLS, Wallet) statt per Kennwort erfolgt.
+    ' -----------------------------------------------------------------------
+    Private Function IstZertifikatsModus() As Boolean
+        Return Not String.IsNullOrEmpty(_walletPfad)
+    End Function
+
+    ' -----------------------------------------------------------------------
+    ' LeseVariableOptional - Liest eine SSIS-Variable; liefert leer, wenn sie
+    ' im Paket (noch) nicht existiert oder nicht freigegeben ist.
+    ' -----------------------------------------------------------------------
+    Private Function LeseVariableOptional(name As String) As String
+        Try
+            Return Dts.Variables(name).Value.ToString().Trim()
+        Catch
+            Return String.Empty
+        End Try
+    End Function
 
     ' -----------------------------------------------------------------------
     ' PflichtfelderPruefen - Prueft, ob alle Pflichtvariablen / -parameter
@@ -212,7 +247,12 @@ Partial Public Class ScriptMain
         If String.IsNullOrEmpty(_server) Then fehlend.AppendLine("  → BA::Server")
         If String.IsNullOrEmpty(_datenbank) Then fehlend.AppendLine("  → BA::Datenbank")
         If String.IsNullOrEmpty(_credBenutzer) Then fehlend.AppendLine("  → BA::CredBenutzername")
-        If String.IsNullOrEmpty(_credKennwort) Then fehlend.AppendLine("  → BA::CredKennwort")
+        ' Kennwort nur im Kennwortmodus Pflicht
+        If Not IstZertifikatsModus() AndAlso String.IsNullOrEmpty(_credKennwort) Then fehlend.AppendLine("  → BA::CredKennwort")
+        ' Im Zertifikatsmodus muss das Wallet auf dem Server liegen
+        If IstZertifikatsModus() AndAlso Not System.IO.File.Exists(_walletPfad) Then
+            fehlend.AppendLine("  → BA::WalletPfad: Datei nicht gefunden (" & _walletPfad & ")")
+        End If
         If String.IsNullOrEmpty(_extSourceName) Then fehlend.AppendLine("  → BA::ExtSourceName")
         If String.IsNullOrEmpty(_extSourceLocation) Then fehlend.AppendLine("  → BA::ExtSourceLocation")
         If String.IsNullOrEmpty(_extTabSchema) Then fehlend.AppendLine("  → BA::ExtTableSchema")
@@ -369,8 +409,15 @@ ELSE
         ' 1) Kein Key -> anlegen und an den Service Master Key koppeln
         If Not vorhanden Then
             Log("Master Key: nicht vorhanden wird angelegt")
+            ' Zertifikatsmodus: kein Oracle-Kennwort vorhanden -> Zufallskennwort.
+            ' Der Key wird sofort an den Service Master Key gekoppelt und oeffnet
+            ' sich danach automatisch; das Zufallskennwort wird nirgends gespeichert.
+            Dim mkKennwort As String = kennwort
+            If IstZertifikatsModus() Then
+                mkKennwort = "Mk#" & Guid.NewGuid().ToString("N") & Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper()
+            End If
             SqlAusfuehren(connStr,
-                "CREATE MASTER KEY ENCRYPTION BY PASSWORD = '" & kennwort & "';" &
+                "CREATE MASTER KEY ENCRYPTION BY PASSWORD = '" & mkKennwort & "';" &
                 " ALTER MASTER KEY ADD ENCRYPTION BY SERVICE MASTER KEY;",
                 "Master Key anlegen")
             Log("Master Key: erfolgreich angelegt und an Service Master Key gekoppelt")
@@ -387,7 +434,15 @@ ELSE
             Return
         End If
 
-        ' 3) Mit dem Paket-Kennwort oeffnen und in derselben Sitzung koppeln
+        ' 3) Zertifikatsmodus: kein Paket-Kennwort vorhanden -> Hinweis und Abbruch
+        If IstZertifikatsModus() Then
+            Throw New Exception("Master Key ist vorhanden, aber nicht automatisch oeffenbar (Service Master Key). " &
+                "Im Zertifikatsmodus gibt es kein Oracle-Kennwort zum Oeffnen. Bitte einmalig manuell ausfuehren: " &
+                "OPEN MASTER KEY DECRYPTION BY PASSWORD = '<bisheriges Kennwort>'; " &
+                "ALTER MASTER KEY ADD ENCRYPTION BY SERVICE MASTER KEY; CLOSE MASTER KEY;")
+        End If
+
+        ' 3b) Mit dem Paket-Kennwort oeffnen und in derselben Sitzung koppeln
         Using conn As New SqlConnection(connStr)
             conn.Open()
             Try
@@ -485,7 +540,10 @@ IF EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = N'" & _cre
         Dim vorhanden As Boolean =
             Convert.ToInt32(SqlSkalarAusfuehren(connStr, sqlPruefen, "Credential prüfen")) > 0
 
-        Dim kennwort As String = _credKennwort.Replace("'", "''")
+        ' Zertifikatsmodus: Platzhalter-SECRET (Oracle prueft nur das Zertifikat)
+        Dim kennwort As String = If(IstZertifikatsModus(),
+                                    MTLS_PLATZHALTER_SECRET,
+                                    _credKennwort.Replace("'", "''"))
 
         If vorhanden Then
             ' Noch in Verwendung (siehe Schritt 3a) -> nur Kennwort aktualisieren
@@ -530,6 +588,18 @@ IF EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = N'" & _cre
                 Log("WARNUNG: External Data Source [" & _extSourceName & "] zeigt auf " & ort.ToString() &
                     " statt " & _extSourceLocation)
             End If
+            ' Passt die Anmeldeart der vorhandenen Data Source zum aktuellen Modus?
+            Dim optionen As Object = SqlSkalarAusfuehren(connStr,
+                "SELECT connection_options FROM sys.external_data_sources WHERE name = '" & _extSourceName & "'",
+                "Data Source Optionen")
+            Dim hatZertifikat As Boolean = optionen IsNot Nothing AndAlso optionen IsNot DBNull.Value AndAlso
+                optionen.ToString().IndexOf("AuthenticationMethod=11", StringComparison.OrdinalIgnoreCase) >= 0
+            If hatZertifikat <> IstZertifikatsModus() Then
+                Log("WARNUNG: External Data Source [" & _extSourceName & "] ist noch fuer " &
+                    If(hatZertifikat, "ZERTIFIKAT", "KENNWORT") & " angelegt, der Lauf nutzt " &
+                    If(IstZertifikatsModus(), "ZERTIFIKAT", "KENNWORT") &
+                    " - sie wird noch von anderen ext-Tabellen verwendet und bleibt erhalten")
+            End If
             Log("External Data Source [" & _extSourceName & "]: vorhanden - bleibt erhalten")
             Return
         End If
@@ -541,12 +611,51 @@ IF EXISTS (SELECT 1 FROM sys.database_scoped_credentials WHERE name = N'" & _cre
  WITH (
      LOCATION   = N'" & _extSourceLocation & "',
      CREDENTIAL = [" & _credName & "],
-     CONNECTION_OPTIONS = 'LoginTimeout=" & _extLoginTimeout & "'
+     CONNECTION_OPTIONS = '" & VerbindungsOptionen() & "'
  );"
         SqlAusfuehren(connStr, sqlErstellen, "Data Source anlegen")
         Log("External Data Source [" & _extSourceName & "]: erfolgreich angelegt ")
 
     End Sub
+
+    ' -----------------------------------------------------------------------
+    ' VerbindungsOptionen - Liefert CONNECTION_OPTIONS der Data Source.
+    '   Kennwortmodus   : nur LoginTimeout (wie bisher)
+    '   Zertifikatsmodus: TLS mit Client-Zertifikat aus dem Wallet (getestet
+    '                     21.12.2026, Test 5 V1). EncryptionLevel=0 schaltet die
+    '                     Oracle-Netzverschluesselung (ANO) ab - sonst haengt die
+    '                     Anmeldung ueber TCPS (entspricht
+    '                     IGNORE_ANO_ENCRYPTION_FOR_TCPS=TRUE beim Oracle-Client).
+    ' -----------------------------------------------------------------------
+    Private Function VerbindungsOptionen() As String
+
+        Dim opt As String = "LoginTimeout=" & _extLoginTimeout
+        If Not IstZertifikatsModus() Then Return opt
+
+        ' Hostname aus oracle://host:port -> fuer die Pruefung des Serverzertifikats
+        Dim host As String = _extSourceLocation
+        Dim pos As Integer = host.IndexOf("://", StringComparison.Ordinal)
+        If pos >= 0 Then host = host.Substring(pos + 3)
+        host = host.Split(":"c)(0).Split("/"c)(0)
+
+        ' Dienstname = erstes Segment aus BA::ExtTableLocation (z. B. ISTAT)
+        Dim dienst As String = _extTabDDLLocation.Split("."c)(0).Trim("["c, "]"c).ToUpper()
+
+        Dim wallet As String = _walletPfad.Replace("'", "''")
+
+        opt &= ";ServiceName=" & dienst &
+               ";EncryptionMethod=1" &
+               ";AuthenticationMethod=11" &
+               ";Keystore=" & wallet &
+               ";Truststore=" & wallet &
+               ";ValidateServerCertificate=1" &
+               ";HostNameInCertificate=" & host &
+               ";EncryptionLevel=0"
+
+        Log("  Verbindungsoptionen (Zertifikat): " & opt)
+        Return opt
+
+    End Function
 
     ' -----------------------------------------------------------------------
     ' SchemaPruefen - Stellt sicher, dass das ext-Schema existiert.
