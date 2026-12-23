@@ -1,4 +1,4 @@
-Betreff: PolyBase-Anmeldung per Zertifikat – bereit zum Test
+﻿Betreff: PolyBase-Anmeldung per Zertifikat – bereit zum Test
 
 Hallo Sebastian,
 
