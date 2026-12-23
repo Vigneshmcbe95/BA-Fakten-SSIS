@@ -1,0 +1,76 @@
+Timesheet BA Fakten/DIM – Januar 2027
+Umfang: 12 Tage = 96 Std. (04.–19.01.2027, je 8 Std., 4 Punkte à 2 Std.)
+
+Mo 04.01.2027 – 8 Std.
+1. Fakten SCR11: Partitionswerte bei View-Quellen ohne Einzelprüfung je Wert ermittelt
+2. Fakten SCR11: Hänger bei vf_fst_km_bd analysiert (Diagnose laufender Abfragen)
+3. Fakten SCR11: Fortschrittsprotokoll je Partition ergänzt
+4. Fakten: Kommentare in SCR11 auf Deutsch vereinheitlicht
+
+Di 05.01.2027 – 8 Std.
+1. Fakten SCR13: Abbruch bei vollem Laufwerk statt Endlosschleife
+2. Fakten SCR11/SCR13: Fail-Fast und Aufteilung großer Ladevorgänge in Batches
+3. Platzanalyse aller Datamarts auf E: (Dateien, freier Platz, größte Tabellen)
+4. Nächtliche Platzüberwachung als SQL-Schleife (10-Minuten-Intervall)
+
+Mi 06.01.2027 – 8 Std.
+1. Fakten/DIM: Legacy Cardinality Estimator beim Paketstart aus- und am Ende wieder einschalten
+2. Prüfskript Kompatibilitätsgrad, Trace-Flag 9481 und Legacy-Estimator je Datenbank
+3. Fakten/DIM: Prüfung des Master Keys für msi_dm_zwg ergänzt
+4. Fakten/DIM: Kill-Skripte für den Abbruch über UC4 erstellt
+
+Do 07.01.2027 – 8 Std.
+1. Fakten SCR13: optionaler CCI-Staging-Ladeweg je Tabelle umgesetzt
+2. Steuerparameter je Tabelle für den Ladeweg (TRUE bei großen Datenmengen)
+3. Rückfall auf SELECT INTO bei fehlendem Parameter
+4. SCR13: Platzreservierung vor dem Laden entfernt
+
+Fr 08.01.2027 – 8 Std.
+1. Fakten: Wiederaufsetzen ab Fehlerpunkt für SCR16–SCR18 umgesetzt
+2. Fakten: Wiederaufsetzen für den Nachlauf SCR20/SCR21
+3. Eigener Status nach dem Partitionstausch, ERFOLG erst durch PaketEnd
+4. Prüfabfrage: Status des letzten Faktenlaufs je Tabelle
+
+Mo 11.01.2027 – 8 Std.
+1. Fakten/DIM: eigene PolyBase-Objekte je Paket (_FAKT/_DIM) eingeführt
+2. Anlegen und Löschen nur noch der eigenen Objekte, Credential per ALTER bei Verwendung
+3. Eigene Staging-Tabellen dbo.ddl_staging_fakt / ddl_staging_dim
+4. Einmal-SQL zum Bereinigen der alten gemeinsamen PolyBase-Objekte
+
+Di 12.01.2027 – 8 Std.
+1. Fakten SCR13: leere Partitionen mit 0 Zeilen laden
+2. Fakten SCR11: Laufzeitvergleich der Datenprüfung (count(*) vs. rownum = 1)
+3. Fakten SCR10: Indextyp nur aus Parameter (CCI / CI / Heap), Abweichung = Fehler
+4. Fakten SCR16: CI bei Parameter TRUE, Prüfabfrage Indextyp
+
+Mi 13.01.2027 – 8 Std.
+1. Testskript: Oracle ALL_DEPENDENCIES über PolyBase gelesen
+2. Testskript: Basistabelle einer View in V_PARTITION_INFO geprüft
+3. Fakten SCR02: externe Tabelle ext.all_dependencies angelegt
+4. Konzept: Partitionswerte von Views über Basistabellen statt DISTINCT
+
+Do 14.01.2027 – 8 Std.
+1. Fakten SCR11: Partitionswerte von Views über Basistabellen ermittelt
+2. Fakten SCR11: DISTINCT nur noch als Rückfall
+3. Fakten SCR11: Laufzeitvergleich Lauf 1 und Lauf 2
+4. Abfrage der Oracle-View für Partitionswerte (mow_id/mon_id) geprüft
+
+Fr 15.01.2027 – 8 Std.
+1. Fakten: Cut-off in der Steuerliste nur noch mit <=
+2. Fakten: Festwert in der Steuerliste lädt nur diese Partition
+3. Fakten SCR04: YEAR(-1) lädt nur das betreffende Jahr
+4. Fakten SCR04: führenden Doppelpunkt in Monatslisten entfernt
+
+Mo 18.01.2027 – 8 Std.
+1. Fakten SCR14/15/20/21: Prozedurname aus der Faktentabelle (vf_ ruft tf_)
+2. Prüf-SQL: Aufruf StagetabellenDML für tf_lstp_pers_bs
+3. Testskript: Oracle-Partitionen je Monat für TF_STEA (P_FIRST)
+4. Fakten SCR13: mdi_id_*_mm aus Oracle gbt_id_*_mm für tf_lstp_pers_bs_eink
+
+Di 19.01.2027 – 8 Std.
+1. DIM: neue Spalte Zieltabelle in der Steuertabelle, SCR_04 lädt in Zieltabelle
+2. DIM: Modus ALLE lädt alle Themengebiete der Steuertabelle
+3. DIM: QS-Schalter, Zeilenvergleich Oracle/Ziel (Abweichung = FEHLER)
+4. DIM: load_flag je Themengebiet, Steuertabelle wird nicht mehr überschrieben
+
+Summe: 96 Std. = 12 Tage
