@@ -1,5 +1,5 @@
 Timesheet BA Fakten/DIM – Januar 2027
-Umfang: 12 Tage = 96 Std. (04.–19.01.2027, je 8 Std., 4 Punkte à 2 Std.)
+Umfang: 11 Tage = 88 Std. (04.–19.01.2027 ohne 06.01. Feiertag, je 8 Std., 4 Punkte à 2 Std.)
 
 Mo 04.01.2027 – 8 Std.
 1. Fakten SCR11: Partitionswerte bei View-Quellen ohne Einzelprüfung je Wert ermittelt
@@ -12,12 +12,6 @@ Di 05.01.2027 – 8 Std.
 2. Fakten SCR11/SCR13: Fail-Fast und Aufteilung großer Ladevorgänge in Batches
 3. Platzanalyse aller Datamarts auf E: (Dateien, freier Platz, größte Tabellen)
 4. Nächtliche Platzüberwachung als SQL-Schleife (10-Minuten-Intervall)
-
-Mi 06.01.2027 – 8 Std.
-1. Fakten/DIM: Legacy Cardinality Estimator beim Paketstart aus- und am Ende wieder einschalten
-2. Prüfskript Kompatibilitätsgrad, Trace-Flag 9481 und Legacy-Estimator je Datenbank
-3. Fakten/DIM: Prüfung des Master Keys für msi_dm_zwg ergänzt
-4. Fakten/DIM: Kill-Skripte für den Abbruch über UC4 erstellt
 
 Do 07.01.2027 – 8 Std.
 1. Fakten SCR13: optionaler CCI-Staging-Ladeweg je Tabelle umgesetzt
@@ -73,4 +67,4 @@ Di 19.01.2027 – 8 Std.
 3. DIM: QS-Schalter, Zeilenvergleich Oracle/Ziel (Abweichung = FEHLER)
 4. DIM: load_flag je Themengebiet, Steuertabelle wird nicht mehr überschrieben
 
-Summe: 96 Std. = 12 Tage
+Summe: 88 Std. = 11 Tage

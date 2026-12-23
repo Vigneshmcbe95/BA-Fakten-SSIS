@@ -1,5 +1,5 @@
 Timesheet BA Fakten/DIM – Dezember 2026
-Umfang: 6 Tage = 48 Std. (20 Arbeitstage à 2 Std., 23.12. ganzer Tag à 8 Std.; 24./25.12. frei)
+Umfang: 7 Tage = 56 Std. (18 Arbeitstage à 2 Std., 31.12. 4 Std., 23.12. und 30.12. ganzer Tag à 8 Std.; 24./25.12. frei)
 
 01.12.2026 – 2 Std.
 Fakten: Konzept Referenzdatum für die Monatsberechnung (MONID/YEAR) in SCR04
@@ -61,11 +61,15 @@ Fakten/DIM: Paketvariable BA::WalletPfad angelegt, Skript-Tasks neu erstellt
 29.12.2026 – 2 Std. (geplant)
 Fakten/DIM: Deployment der Pakete und CMDs auf q0003713
 
-30.12.2026 – 2 Std. (geplant)
-Fakten: Testlauf mit Zertifikatsanmeldung auf Abnahme21 ausgewertet
+30.12.2026 – 8 Std.
+1. Fakten/DIM: Legacy Cardinality Estimator beim Paketstart aus- und am Ende wieder einschalten
+2. Prüfskript Kompatibilitätsgrad, Trace-Flag 9481 und Legacy-Estimator je Datenbank
+3. Fakten/DIM: Prüfung des Master Keys für msi_dm_zwg ergänzt
+4. Fakten/DIM: Kill-Skripte für den Abbruch über UC4 erstellt
 
-31.12.2026 – 2 Std. (geplant)
-PolyBase mTLS: Test zweiter ISTAT-Knoten, Testobjekte bereinigt
+31.12.2026 – 4 Std. (geplant)
+1. Fakten: Testlauf mit Zertifikatsanmeldung auf Abnahme21 ausgewertet
+2. PolyBase mTLS: Test zweiter ISTAT-Knoten, Testobjekte bereinigt
 
-Summe: 48 Std. = 6 Tage
-(Referenzdatum/SCR19 8 Std., DIM 8 Std., PolyBase mTLS 32 Std.)
+Summe: 56 Std. = 7 Tage
+(Referenzdatum/SCR19 8 Std., DIM 8 Std., PolyBase mTLS 32 Std., Estimator/Master Key/Kill-Skripte 8 Std.)
